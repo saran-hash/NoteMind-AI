@@ -90,6 +90,7 @@ export default function Ask() {
       await deleteMaterial(currentConversationId);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to delete material on server');
+      return;
     }
     deleteConversation(currentConversationId);
     setCurrentConversation(null);
@@ -139,7 +140,8 @@ export default function Ask() {
       const response = await askQuestion(
         q,
         selectedConversationIds.length > 0 ? selectedConversationIds : undefined,
-        currentPersona
+        currentPersona,
+        messages.slice(-8).map(({ role, content }) => ({ role, content }))
       );
       const cleanAnswer = (response.answer || '').replace(/\*\*/g, '');
       const assistantMessage: Message = {
