@@ -65,7 +65,7 @@ def test_ingest_accepts_plain_text(client, api, monkeypatch):
     payload = response.get_json()
     assert payload["ok"] is True
     assert payload["total_chunks"] == 1
-    assert captured == {"contents": ["  hello notes  "], "conversation_id": "conv-1"}
+    assert captured == {"contents": ["hello notes"], "conversation_id": "conv-1"}
 
 
 def test_ask_rejects_missing_question(client):
