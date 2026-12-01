@@ -48,3 +48,11 @@ uploads/
 *.njsproj
 *.sln
 *.sw?
+
+
+# Python test artifacts
+.coverage
+.coverage.*
+.pytest_cache/
+tests/.test_chroma/
+coverage.xml
