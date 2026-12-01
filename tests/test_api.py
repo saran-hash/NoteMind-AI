@@ -301,6 +301,7 @@ def test_quiz_rejects_empty_selected_conversation(client, api, monkeypatch):
 
 
 def test_run_llm_prefers_gemini_when_available(api, monkeypatch):
+    monkeypatch.setattr(api, "run_llm", api._test_real_run_llm)
     monkeypatch.setattr(api, "get_gemini_key", lambda: "gemini-test-key")
     monkeypatch.setattr(api, "run_gemini", lambda prompt, model_type="chat": "Gemini answer")
     monkeypatch.setattr(api, "get_openrouter_keys", lambda: (_ for _ in ()).throw(AssertionError("OpenRouter should not run")))
@@ -308,6 +309,7 @@ def test_run_llm_prefers_gemini_when_available(api, monkeypatch):
 
 
 def test_run_llm_falls_back_to_openrouter_after_gemini_failure(api, monkeypatch):
+    monkeypatch.setattr(api, "run_llm", api._test_real_run_llm)
     class Response:
         status_code = 200
         def json(self):
@@ -322,6 +324,7 @@ def test_run_llm_falls_back_to_openrouter_after_gemini_failure(api, monkeypatch)
 
 
 def test_run_llm_bounds_openrouter_fallback_attempts(api, monkeypatch):
+    monkeypatch.setattr(api, "run_llm", api._test_real_run_llm)
     calls = []
 
     class Response:
@@ -344,6 +347,7 @@ def test_run_llm_bounds_openrouter_fallback_attempts(api, monkeypatch):
 
 
 def test_run_llm_fails_clearly_when_no_provider_is_configured(api, monkeypatch):
+    monkeypatch.setattr(api, "run_llm", api._test_real_run_llm)
     monkeypatch.setattr(api, "get_gemini_key", lambda: "")
     monkeypatch.setattr(api, "get_openrouter_keys", lambda: [])
     with pytest.raises(RuntimeError, match="All configured LLM providers failed"):
