@@ -1,5 +1,6 @@
 # Minimal dependencies for deterministic unit tests.
-# Production dependencies are installed separately for deployment.
+# Keep Flask, Flask-Cors, and python-dotenv pins aligned with backend/requirements.txt.
+# Production-only RAG dependencies are installed separately for deployment.
 Flask==3.0.3
 Flask-Cors==4.0.1
 python-dotenv==1.0.1
