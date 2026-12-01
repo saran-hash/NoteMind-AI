@@ -17,10 +17,7 @@ from youtube_transcript_api import YouTubeTranscriptApi, NoTranscriptFound, Tran
 import chromadb
 from chromadb.config import Settings
 
-# Lazy load SentenceTransformer only when specifically invoked to avoid 15s torch import freeze
-SentenceTransformer = None
-HAS_SENTENCE_TRANSFORMERS = False
-
+# SentenceTransformer is imported lazily by load_embedder to keep module imports lightweight.
 
 
 @dataclass
@@ -32,38 +29,28 @@ class Chunk:
     source_id: str
 
 
-class FallbackEmbedder:
-    """Instant standalone lightweight embedder with zero network download."""
-    def __init__(self, model_name: str = "default"):
-        self.model_name = model_name
-
-    def encode(self, texts, convert_to_numpy=True, normalize_embeddings=True):
-        import numpy as np
-        out = []
-        for t in texts:
-            vec = np.zeros(384, dtype=np.float32)
-            for i, ch in enumerate(t[:500]):
-                idx = (ord(ch) * 31 + i) % 384
-                vec[idx] += 1.0
-            norm = np.linalg.norm(vec)
-            if norm > 0:
-                vec /= norm
-            out.append(vec)
-        return np.array(out, dtype=np.float32)
-
-
-
 def load_embedder(model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
-    """Load semantic SentenceTransformer embedder, falling back to hash embedder if unavailable."""
+    """Load the semantic embedding model used for both ingestion and retrieval.
+
+    Never silently fall back to hash vectors: they are not semantic embeddings
+    and are incompatible with SentenceTransformer vectors.
+    """
     try:
-        from sentence_transformers import SentenceTransformer as ST
+        from sentence_transformers import SentenceTransformer
+    except ImportError as exc:
+        raise RuntimeError(
+            "sentence-transformers is required for semantic search. "
+            "Install backend/requirements.txt before starting NoteMind AI."
+        ) from exc
+
+    try:
         print(f"[INFO] Loading semantic embedder: {model_name}", flush=True)
-        return ST(model_name)
-    except Exception as e:
-        print(f"[WARN] Failed to load SentenceTransformer ({e}), using FallbackEmbedder", flush=True)
-        return FallbackEmbedder(model_name)
-
-
+        return SentenceTransformer(model_name)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Could not load embedding model '{model_name}'. Check the model name, "
+            "network access for the initial download, and available memory."
+        ) from exc
 
 
 def init_chroma(path: str):
@@ -350,17 +337,18 @@ def query_chroma(collection, embedder, question: str, top_k: int = 6, conversati
         hits = sorted(list(seen.values()), key=lambda x: x.get("distance", 0))[:top_k]
         return hits
 
-    # Single conversation_id or global
+    # Never fall back to an unfiltered query: that can expose another
+    # conversation's chunks if the metadata filter fails.
     if conversation_id:
-        try:
-            res = collection.query(query_embeddings=q_emb, n_results=top_k, where={"conversation_id": conversation_id})
-        except Exception:
-            res = collection.query(query_embeddings=q_emb, n_results=top_k)
+        res = collection.query(
+            query_embeddings=q_emb,
+            n_results=top_k,
+            where={"conversation_id": conversation_id},
+        )
     else:
         res = collection.query(query_embeddings=q_emb, n_results=top_k)
 
-    hits = _res_to_hits(res)
-    return hits
+    return _res_to_hits(res)
 
 
 def strip_think_tags(txt: str) -> str:
