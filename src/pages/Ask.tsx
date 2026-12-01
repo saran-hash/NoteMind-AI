@@ -88,8 +88,8 @@ export default function Ask() {
     if (!confirm) return;
     try {
       await deleteMaterial(currentConversationId);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete material on server');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to delete material on server');
       return;
     }
     deleteConversation(currentConversationId);
@@ -160,8 +160,8 @@ export default function Ask() {
       if (isListening && ttsSupported) {
         speak(cleanAnswer.slice(0, 200));
       }
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to get answer');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Failed to get answer');
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' },
