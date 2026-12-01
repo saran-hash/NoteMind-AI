@@ -81,6 +81,8 @@ sys.modules["rag_utils"] = _fake_rag
 def api(monkeypatch):
     import app as app_module
 
+    if not hasattr(app_module, "_test_real_run_llm"):
+        app_module._test_real_run_llm = app_module.run_llm
     app_module.collection = _fake_collection
     app_module.collection.items.clear()
     app_module.collection.reset_query()
