@@ -234,3 +234,117 @@ def test_quiz_endpoint_rejects_invalid_model_output(client, api, monkeypatch):
     response = client.post("/api/study/quiz", json={"topic": "Python"})
     assert response.status_code == 502
     assert response.get_json()["ok"] is False
+
+
+
+def test_ask_without_retrieved_chunks_discloses_general_knowledge(client, api, monkeypatch):
+    monkeypatch.setattr(api, "query_chroma", lambda *args, **kwargs: [])
+    response = client.post("/api/ask", json={"question": "What is recursion?"})
+    payload = response.get_json()
+    assert response.status_code == 200
+    assert payload["grounded"] is False
+    assert payload["citations"] == []
+    assert "general knowledge" in payload["notice"]
+
+
+def test_ask_limits_conversation_history_to_eight_messages(client, api, monkeypatch):
+    captured = {}
+    monkeypatch.setattr(api, "query_chroma", lambda *args, **kwargs: [])
+    monkeypatch.setattr(api, "build_llm_prompt", lambda hits, question, conversation=None, persona="standard": captured.update(conversation=conversation) or "prompt")
+    response = client.post("/api/ask", json={
+        "question": "Continue",
+        "conversation": [{"role": "user", "content": f"message-{i}"} for i in range(12)],
+    })
+    assert response.status_code == 200
+    assert len(captured["conversation"]) == 8
+    assert captured["conversation"][0]["content"] == "message-4"
+
+
+def test_ingest_rejects_pdf_without_base64(client):
+    response = client.post("/api/ingest", json={"items": [{"type": "pdf", "name": "missing.pdf"}]})
+    assert response.status_code == 400
+
+
+def test_ingest_rejects_youtube_without_url(client):
+    response = client.post("/api/ingest", json={"items": [{"type": "youtube"}]})
+    assert response.status_code == 400
+
+
+def test_delete_material_endpoint(client, api):
+    api.collection.items.append(("id", "text", {"conversation_id": "conv-delete"}))
+    response = client.delete("/api/materials/conv-delete")
+    assert response.status_code == 200
+    assert response.get_json()["ok"] is True
+    assert api.collection.count() == 0
+
+
+def test_delete_all_materials_endpoint(client):
+    response = client.delete("/api/materials")
+    assert response.status_code == 200
+    assert response.get_json()["ok"] is True
+
+
+def test_cheatsheet_rejects_empty_selected_conversation(client, api, monkeypatch):
+    monkeypatch.setattr(api, "query_chroma", lambda *args, **kwargs: [])
+    response = client.post("/api/study/cheatsheet", json={
+        "topic": "Python", "conversationIds": ["empty-conversation"],
+    })
+    assert response.status_code == 404
+
+
+def test_quiz_rejects_empty_selected_conversation(client, api, monkeypatch):
+    monkeypatch.setattr(api, "query_chroma", lambda *args, **kwargs: [])
+    response = client.post("/api/study/quiz", json={
+        "topic": "Python", "conversationIds": ["empty-conversation"],
+    })
+    assert response.status_code == 404
+
+
+def test_run_llm_prefers_gemini_when_available(api, monkeypatch):
+    monkeypatch.setattr(api, "get_gemini_key", lambda: "gemini-test-key")
+    monkeypatch.setattr(api, "run_gemini", lambda prompt, model_type="chat": "Gemini answer")
+    monkeypatch.setattr(api, "get_openrouter_keys", lambda: (_ for _ in ()).throw(AssertionError("OpenRouter should not run")))
+    assert api.run_llm("prompt") == "Gemini answer"
+
+
+def test_run_llm_falls_back_to_openrouter_after_gemini_failure(api, monkeypatch):
+    class Response:
+        status_code = 200
+        def json(self):
+            return {"choices": [{"message": {"content": "OpenRouter answer"}}]}
+
+    monkeypatch.setattr(api, "get_gemini_key", lambda: "gemini-test-key")
+    monkeypatch.setattr(api, "run_gemini", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("Gemini down")))
+    monkeypatch.setattr(api, "get_openrouter_keys", lambda: ["router-test-key"])
+    monkeypatch.setenv("OPENROUTER_FALLBACK_MODELS", "test/model")
+    monkeypatch.setattr(api.requests, "post", lambda *args, **kwargs: Response())
+    assert api.run_llm("prompt") == "OpenRouter answer"
+
+
+def test_run_llm_bounds_openrouter_fallback_attempts(api, monkeypatch):
+    calls = []
+
+    class Response:
+        status_code = 503
+        text = "unavailable"
+
+    def fake_post(*args, **kwargs):
+        calls.append(kwargs)
+        return Response()
+
+    monkeypatch.setattr(api, "get_gemini_key", lambda: "")
+    monkeypatch.setattr(api, "get_openrouter_keys", lambda: ["key-one", "key-two"])
+    monkeypatch.setenv("OPENROUTER_FALLBACK_MODELS", "model-a,model-b,model-c")
+    monkeypatch.setattr(api.requests, "post", fake_post)
+
+    with pytest.raises(RuntimeError, match="All configured LLM providers failed"):
+        api.run_llm("prompt")
+    assert len(calls) == 4
+    assert all(call["timeout"] == (5, 18) for call in calls)
+
+
+def test_run_llm_fails_clearly_when_no_provider_is_configured(api, monkeypatch):
+    monkeypatch.setattr(api, "get_gemini_key", lambda: "")
+    monkeypatch.setattr(api, "get_openrouter_keys", lambda: [])
+    with pytest.raises(RuntimeError, match="All configured LLM providers failed"):
+        api.run_llm("prompt")
