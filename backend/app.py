@@ -128,7 +128,7 @@ def build_llm_prompt(context_items, question: str, conversation: list | None = N
             for phrase in refusal_markers:
                 content = content.replace(phrase, "")
 
-            lines.append(f"<reference_chunk title={title!r} index={idx}>\\n{content}\\n</reference_chunk>\\n")
+            lines.append(f"<reference_chunk title={title!r} index={idx}>\n{content}\n</reference_chunk>\n")
     else:
         lines.append("[No retrieved chunks — Answer using foundational knowledge.]\n")
 
