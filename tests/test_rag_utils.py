@@ -7,6 +7,11 @@ import types
 import pytest
 
 
+class FakeArray(list):
+    def tolist(self):
+        return list(self)
+
+
 @pytest.fixture
 def rag_module(monkeypatch):
     # Stub optional/heavy integrations: these tests exercise local pure-Python
@@ -101,7 +106,7 @@ def test_add_chunks_to_chroma_embeds_and_stores_metadata(rag_module):
     class Embedder:
         def encode(self, texts, **kwargs):
             assert texts == ["content"]
-            return [[0.1, 0.2, 0.3]]
+            return FakeArray([[0.1, 0.2, 0.3]])
     class Collection:
         def add(self, **kwargs):
             self.kwargs = kwargs
@@ -122,7 +127,7 @@ def test_add_empty_chunks_does_not_call_embedder(rag_module):
 def test_query_chroma_applies_conversation_filter(rag_module):
     class Embedder:
         def encode(self, *args, **kwargs):
-            return [[0.1, 0.2]]
+            return FakeArray([[0.1, 0.2]])
     class Collection:
         def count(self):
             return 1
@@ -141,7 +146,7 @@ def test_query_chroma_applies_conversation_filter(rag_module):
 def test_query_chroma_does_not_retry_without_filter(rag_module):
     class Embedder:
         def encode(self, *args, **kwargs):
-            return [[0.1, 0.2]]
+            return FakeArray([[0.1, 0.2]])
     class Collection:
         def count(self):
             return 2
@@ -155,7 +160,7 @@ def test_query_chroma_does_not_retry_without_filter(rag_module):
 def test_query_chroma_merges_conversation_ids_and_deduplicates(rag_module):
     class Embedder:
         def encode(self, *args, **kwargs):
-            return [[0.1, 0.2]]
+            return FakeArray([[0.1, 0.2]])
     class Collection:
         def count(self):
             return 3
