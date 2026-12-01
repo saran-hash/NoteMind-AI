@@ -226,61 +226,64 @@ def run_gemini(prompt: str, model_type: str = "chat") -> str:
     raise RuntimeError("All Gemini candidate models failed")
 
 def run_llm(prompt: str, model_type: str = "chat") -> str:
-    # 1. Primary: Google Gemini API (Flash-Lite for chat, Flash for cheat sheet / complex)
-    key = get_gemini_key()
-    if key:
+    """Try Gemini first, then a bounded OpenRouter fallback list."""
+    errors = []
+    if get_gemini_key():
         try:
             return run_gemini(prompt, model_type=model_type)
-        except Exception as gemini_err:
-            print(f"[WARN] Gemini inference failed: {gemini_err}. Falling back to OpenRouter...", flush=True)
+        except Exception as exc:
+            errors.append(f"Gemini: {type(exc).__name__}")
+            print(f"[WARN] Gemini inference failed: {type(exc).__name__}", flush=True)
 
-    # 2. Secondary fallback: OpenRouter API with automatic key rotation
     keys = get_openrouter_keys()
-    models = [
-        "cohere/north-mini-code:free",
-        "poolside/laguna-s-2.1:free",
-        "dots-studio/dots-3-note-preview:free",
-        "google/gemma-4-26b-a4b-it:free",
-        "nvidia/nemotron-3.5-lightning:free",
-        "liquid/lfm-2.5-2.6b:free",
-        "recursive/flint-v1.0:free"
-    ]
+    configured = os.getenv("OPENROUTER_FALLBACK_MODELS", "")
+    models = [item.strip() for item in configured.split(",") if item.strip()]
+    if not models:
+        models = [OPENROUTER_MODEL, "google/gemma-3-12b-it:free", "meta-llama/llama-3.3-70b-instruct:free"]
 
-    for k in keys:
-        headers = {
-            "Authorization": f"Bearer {k}",
-            "Content-Type": "application/json",
-        }
+    attempts = 0
+    for key in keys:
         for model in models:
+            if attempts >= 4:
+                break
+            attempts += 1
+            headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+            payload = {
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": "You are NoteMind AI. Follow grounding instructions, distinguish notes from general knowledge, and never invent citations."},
+                    {"role": "user", "content": prompt},
+                ],
+                "temperature": 0.2,
+                "max_tokens": 2048 if model_type == "chat" else 4096,
+            }
             try:
-                payload = {
-                    "model": model,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": "You are NoteMind AI tutor. Provide a direct, well-structured explanation. Never output thinking processes or internal monologues."
-                        },
-                        {"role": "user", "content": prompt}
-                    ],
-                    "temperature": 0.3,
-                    "max_tokens": 2048
-                }
-                resp = requests.post("https://openrouter.ai/api/v1/chat/completions", headers=headers, json=payload, timeout=40)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    choices = data.get("choices", [])
-                    if choices and "message" in choices[0]:
-                        msg = choices[0]["message"]
-                        raw = msg.get("content") or msg.get("reasoning") or ""
-                        cleaned = strip_think_tags(raw).replace("**", "").strip()
+                response = requests.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    headers=headers, json=payload, timeout=(5, 18)
+                )
+                if response.status_code == 200:
+                    body = response.json()
+                    choices = body.get("choices", [])
+                    if choices:
+                        raw = choices[0].get("message", {}).get("content") or ""
+                        if isinstance(raw, list):
+                            raw = "\n".join(part.get("text", "") for part in raw if isinstance(part, dict))
+                        cleaned = strip_think_tags(str(raw)).strip()
                         if cleaned:
+                            print(f"[INFO] OpenRouter model {model} responded", flush=True)
                             return cleaned
+                    errors.append(f"OpenRouter {model}: empty response")
                 else:
-                    print(f"[WARN] OpenRouter key {k[:14]}... model {model} status {resp.status_code}: {resp.text[:120]}", flush=True)
-            except Exception as e:
-                print(f"[WARN] OpenRouter request error with {model}: {e}", flush=True)
+                    errors.append(f"OpenRouter {model}: HTTP {response.status_code}")
+                    print(f"[WARN] OpenRouter model {model} returned HTTP {response.status_code}", flush=True)
+            except requests.RequestException as exc:
+                errors.append(f"OpenRouter {model}: {type(exc).__name__}")
+                print(f"[WARN] OpenRouter request failed for {model}: {type(exc).__name__}", flush=True)
+        if attempts >= 4:
+            break
+    raise RuntimeError("All configured LLM providers failed (" + "; ".join(errors) + ")")
 
-    raise RuntimeError("LLM inference failed. Check GEMINI_API_KEY or OPEN_ROUTER_KEY in backend/.env")
 
 # Alias run_ollama to run_llm for backward compatibility
 run_ollama = run_llm
