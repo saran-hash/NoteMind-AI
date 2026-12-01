@@ -90,7 +90,8 @@ export const ingestMaterials = async (request: IngestRequest): Promise<void> => 
 export const askQuestion = async (
   question: string,
   conversationIds?: string[],
-  persona: TutorPersona = 'standard'
+  persona: TutorPersona = 'standard',
+  conversation?: Array<{ role: 'user' | 'assistant'; content: string }>
 ): Promise<AskResponse> => {
   const base = getBackendUrl();
   const response = await fetch(`${base}/api/ask`, {
@@ -100,7 +101,11 @@ export const askQuestion = async (
       question,
       conversationIds,
       persona,
-      topK: 3, // Optimized retrieval: cuts prompt token cost ~45%
+      conversation: conversation?.slice(-8).map(({ role, content }) => ({
+        role,
+        content: content.slice(0, 4000),
+      })),
+      topK: 3,
     }),
   });
 
@@ -161,15 +166,21 @@ export const generateQuizAndFlashcards = async (
 // Delete material chunks by conversation ID
 export const deleteMaterial = async (conversationId: string): Promise<void> => {
   const base = getBackendUrl();
-  await fetch(`${base}/api/materials/${conversationId}`, {
+  const response = await fetch(`${base}/api/materials/${conversationId}`, {
     method: 'DELETE',
   });
+  if (!response.ok) {
+    throw new Error((await response.text()) || 'Failed to delete material');
+  }
 };
 
 // Clear all vector chunks from ChromaDB
 export const clearAllMaterials = async (): Promise<void> => {
   const base = getBackendUrl();
-  await fetch(`${base}/api/materials`, {
+  const response = await fetch(`${base}/api/materials`, {
     method: 'DELETE',
   });
+  if (!response.ok) {
+    throw new Error((await response.text()) || 'Failed to clear materials');
+  }
 };
