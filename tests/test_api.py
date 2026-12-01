@@ -48,7 +48,15 @@ def test_ingest_rejects_unknown_type(client):
     assert "Unsupported type" in response.get_json()["error"]
 
 
-def test_ingest_accepts_plain_text(client):
+def test_ingest_accepts_plain_text(client, api, monkeypatch):
+    captured = {}
+
+    def capture_chunks(collection, embedder, chunks, conversation_id=None):
+        captured["contents"] = [chunk.content for chunk in chunks]
+        captured["conversation_id"] = conversation_id
+        return len(chunks)
+
+    monkeypatch.setattr(api, "add_chunks_to_chroma", capture_chunks)
     response = client.post("/api/ingest", json={
         "conversationId": "conv-1",
         "items": [{"type": "text", "name": "notes.txt", "text": "  hello notes  "}],
@@ -57,6 +65,7 @@ def test_ingest_accepts_plain_text(client):
     payload = response.get_json()
     assert payload["ok"] is True
     assert payload["total_chunks"] == 1
+    assert captured == {"contents": ["  hello notes  "], "conversation_id": "conv-1"}
 
 
 def test_ask_rejects_missing_question(client):
@@ -278,10 +287,19 @@ def test_delete_material_endpoint(client, api):
     assert api.collection.count() == 0
 
 
-def test_delete_all_materials_endpoint(client):
+def test_delete_all_materials_endpoint(client, api):
+    api.collection.items.extend([
+        ("id-1", "first note", {"conversation_id": "conv-one"}),
+        ("id-2", "second note", {"conversation_id": "conv-two"}),
+    ])
+    assert api.collection.count() == 2
+
     response = client.delete("/api/materials")
+
     assert response.status_code == 200
     assert response.get_json()["ok"] is True
+    assert response.get_json()["count"] == 0
+    assert api.collection.count() == 0
 
 
 def test_cheatsheet_rejects_empty_selected_conversation(client, api, monkeypatch):
@@ -352,3 +370,26 @@ def test_run_llm_fails_clearly_when_no_provider_is_configured(api, monkeypatch):
     monkeypatch.setattr(api, "get_openrouter_keys", lambda: [])
     with pytest.raises(RuntimeError, match="All configured LLM providers failed"):
         api.run_llm("prompt")
+
+
+
+def test_run_gemini_sends_key_in_header_not_url(api, monkeypatch):
+    seen = {}
+
+    class Response:
+        status_code = 200
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": "Gemini response"}]}}]}
+
+    def fake_post(url, **kwargs):
+        seen["url"] = url
+        seen["headers"] = kwargs.get("headers", {})
+        return Response()
+
+    monkeypatch.setattr(api, "get_gemini_key", lambda: "SECRET-KEY")
+    monkeypatch.setattr(api.requests, "post", fake_post)
+
+    assert api.run_gemini("prompt") == "Gemini response"
+    assert "SECRET-KEY" not in seen["url"]
+    assert seen["headers"].get("x-goog-api-key") == "SECRET-KEY"
