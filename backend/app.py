@@ -462,7 +462,8 @@ def ask():
             citations.append({
                 "title": md.get("title", "source"),
                 "documentId": md.get("source_id", ""),
-                "chunkIndex": md.get("idx", 0)
+                "chunkIndex": md.get("idx", 0),
+                "content": h.get("content", "")
             })
 
         return jsonify({"ok": True, "answer": answer, "citations": citations})

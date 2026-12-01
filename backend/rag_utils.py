@@ -53,9 +53,15 @@ class FallbackEmbedder:
 
 
 
-def load_embedder(model_name: str = "default"):
-    """Instant local embedder: zero network wait, zero cold-start delay."""
-    return FallbackEmbedder(model_name)
+def load_embedder(model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
+    """Load semantic SentenceTransformer embedder, falling back to hash embedder if unavailable."""
+    try:
+        from sentence_transformers import SentenceTransformer as ST
+        print(f"[INFO] Loading semantic embedder: {model_name}", flush=True)
+        return ST(model_name)
+    except Exception as e:
+        print(f"[WARN] Failed to load SentenceTransformer ({e}), using FallbackEmbedder", flush=True)
+        return FallbackEmbedder(model_name)
 
 
 

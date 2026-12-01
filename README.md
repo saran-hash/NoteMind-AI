@@ -6,7 +6,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://python.org/)
 [![ChromaDB](https://img.shields.io/badge/Vector_DB-ChromaDB-FF6600)](https://www.trychroma.com/)
-[![OpenRouter](https://img.shields.io/badge/LLM_Inference-OpenRouter-7C3AED)](https://openrouter.ai/)
+[![Gemini](https://img.shields.io/badge/LLM_Inference-Google_Gemini-4285F4?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![OpenRouter](https://img.shields.io/badge/Fallback-OpenRouter-7C3AED)](https://openrouter.ai/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 NoteMind AI is a state-of-the-art AI-powered study companion. It transforms dense textbooks, PDFs, and YouTube lecture transcripts into active-recall flashcards, self-grading quizzes, structured executive cheat sheets, and adaptive AI tutor conversations across four pedagogical personas.
@@ -40,10 +41,10 @@ Generate comprehensive cheat sheets for any uploaded material or topic:
 - Indexed into **ChromaDB** using dense semantic vector embeddings.
 - Precise chunk-level citation grounding with document references.
 
-### 5. 🚀 High-Availability Cloud Inference (OpenRouter)
-- Powered by high-speed OpenRouter API inference with **automatic multi-key rotation**.
-- Multi-model fallback tier (`nvidia/nemotron-3.5-lightning:free`, `liquid/lfm-2.5-2.6b:free`, `google/gemma-4-26b-a4b-it:free`).
-- Zero cold-start latency with instant local hash embedder for lightning-fast server startup (<0.1s).
+### 5. 🚀 High-Availability Cloud Inference (Gemini Primary + OpenRouter Fallback)
+- **Primary**: Powered by **Google Gemini** (`gemini-3.1-flash-lite` for fast, low-cost chat Q&A; `gemini-3.5-flash` / `gemini-flash-latest` for executive cheat sheets and quizzes).
+- **Fallback**: Automatic **OpenRouter** API failover with multi-key rotation across free-tier models.
+- **Semantic Embeddings**: Dense vector indexing using `sentence-transformers/all-MiniLM-L6-v2` with ChromaDB.
 
 ### 6. 🎨 Modern Clean Light Design
 - Crisp, clean white aesthetic with subtle glassmorphic navigation headers.
@@ -56,14 +57,15 @@ Generate comprehensive cheat sheets for any uploaded material or topic:
 ```mermaid
 graph TD
     A[User Study Materials\nPDFs, YouTube, Text] -->|Ingest API| B(Backend Flask RAG Engine)
-    B -->|Semantic Chunking| C(Local Hash Embedder)
+    B -->|Semantic Chunking| C(all-MiniLM-L6-v2 Embedder)
     C -->|Vector Indexing| D[(ChromaDB Vector Store)]
     
     E[Student Query / Persona] -->|Search| D
     D -->|Context Hits| F(Prompt Assembly)
-    F -->|Inference| G(OpenRouter Multi-Key Engine)
-    G -->|Rotated Keys & Fallbacks| H[Nemotron 3.5 / Gemma / Liquid]
-    H -->|Grounded Answer| I[Interactive Frontend UI]
+    F -->|Primary Inference| G(Google Gemini Flash-Lite / Flash)
+    G -->|Fallback Failover| H[OpenRouter Multi-Key Engine]
+    G -->|Grounded Answer| I[Interactive Frontend UI]
+    H -->|Grounded Answer| I
     
     I --> J[AI Tutor Chat]
     I --> K[Executive Cheat Sheet]
@@ -77,7 +79,8 @@ graph TD
 ### Prerequisites
 - **Node.js** (v18 or higher)
 - **Python** (v3.10 or higher)
-- **OpenRouter API Key** (Get free keys at [openrouter.ai](https://openrouter.ai/keys))
+- **Google Gemini API Key** (Get one at [aistudio.google.com](https://aistudio.google.com/apikey))
+- **OpenRouter API Key** *(Optional fallback)* (Get free keys at [openrouter.ai](https://openrouter.ai/keys))
 
 ---
 
@@ -90,7 +93,7 @@ cd NoteMind-AI
 ---
 
 ### 2. Configure Environment Variables
-Copy the example files and supply your OpenRouter API keys:
+Copy the example files and supply your Gemini API key (and optional OpenRouter fallback keys):
 
 ```bash
 # Root environment (Frontend)
@@ -104,9 +107,10 @@ Edit `backend/.env`:
 ```env
 HOST=127.0.0.1
 PORT=5000
-open_router_key=your_openrouter_api_key_here
+GEMINI_API_KEY=your_gemini_api_key_here
+# Optional OpenRouter fallback keys
+open_router_key=your_optional_openrouter_key_here
 open_router_key_2=your_optional_second_key_here
-OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
 ```
 
 ---
@@ -162,9 +166,9 @@ npm run dev
 - **Frontend**: React 18, Vite, TypeScript, Tailwind CSS, Lucide React, Canvas Confetti.
 - **Backend**: Python 3.11, Flask, Flask-CORS.
 - **Vector Database**: ChromaDB (dense semantic indexing).
-- **Embeddings**: Fast zero-network vectorizer with fallback compatibility.
+- **Embeddings**: `sentence-transformers/all-MiniLM-L6-v2` (semantic embeddings with fallback compatibility).
 - **Document Extractors**: `pypdf`, `youtube-transcript-api`, `yt-dlp`.
-- **LLM Inference**: OpenRouter Cloud API (NVIDIA Nemotron 3.5, Google Gemma, Liquid AI).
+- **LLM Inference**: Google Gemini API (Primary: Flash-Lite / Flash) with OpenRouter Cloud API fallback.
 
 ---
 
