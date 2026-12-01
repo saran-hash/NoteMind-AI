@@ -1,10 +1,12 @@
 name: NoteMind AI CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches:
       - main
-      - "fix/**"
   pull_request:
     branches:
       - main
