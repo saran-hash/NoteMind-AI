@@ -144,6 +144,9 @@ export default function Ask() {
         messages.slice(-8).map(({ role, content }) => ({ role, content }))
       );
       const cleanAnswer = (response.answer || '').replace(/\*\*/g, '');
+      if (response.notice) {
+        toast.info(response.notice);
+      }
       const assistantMessage: Message = {
         role: 'assistant',
         content: cleanAnswer,
