@@ -48,6 +48,7 @@ def rag_module(monkeypatch):
     source = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend", "rag_utils.py"))
     spec = importlib.util.spec_from_file_location("rag_utils_test_subject", source)
     module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
     return module
 
@@ -172,3 +173,30 @@ def test_query_chroma_merges_conversation_ids_and_deduplicates(rag_module):
 
 def test_strip_think_tags_and_markdown(rag_module):
     assert rag_module.strip_think_tags("<think>hidden</think>**Visible answer**") == "Visible answer"
+
+
+
+def test_load_embedder_uses_sentence_transformer(rag_module, monkeypatch):
+    class FakeSentenceTransformer:
+        def __init__(self, model_name):
+            self.model_name = model_name
+
+    package = types.ModuleType("sentence_transformers")
+    package.SentenceTransformer = FakeSentenceTransformer
+    monkeypatch.setitem(sys.modules, "sentence_transformers", package)
+
+    embedder = rag_module.load_embedder("test/model")
+    assert isinstance(embedder, FakeSentenceTransformer)
+    assert embedder.model_name == "test/model"
+
+
+def test_load_embedder_raises_instead_of_silent_fake_fallback(rag_module, monkeypatch):
+    def fail_import(name, *args, **kwargs):
+        if name == "sentence_transformers":
+            raise ImportError("not installed")
+        return original_import(name, *args, **kwargs)
+
+    original_import = __import__
+    monkeypatch.setattr("builtins.__import__", fail_import)
+    with pytest.raises(RuntimeError, match="sentence-transformers is required"):
+        rag_module.load_embedder("missing/model")
