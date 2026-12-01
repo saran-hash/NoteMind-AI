@@ -26,16 +26,26 @@ export const useConversationHistory = () => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
       try {
-        const parsed = JSON.parse(stored);
-        const cleaned = parsed.map((c: any) => ({
-          ...c,
-          createdAt: new Date(c.createdAt),
-          messages: (c.messages || []).map((m: any) => ({
-            ...m,
-            content: (m.content || '').replace(/\*\*/g, ''),
-            timestamp: new Date(m.timestamp),
-          })),
-        }));
+        const parsed: unknown = JSON.parse(stored);
+        if (!Array.isArray(parsed)) throw new Error('Stored conversations must be an array');
+        const cleaned: Conversation[] = parsed.map((entry: unknown) => {
+          const conversation = entry as Partial<Conversation> & { messages?: unknown[] };
+          const messages: Message[] = Array.isArray(conversation.messages)
+            ? conversation.messages.map((item: unknown) => {
+                const message = item as Partial<Message>;
+                return {
+                  ...message,
+                  content: typeof message.content === 'string' ? message.content.replace(/\*\*/g, '') : '',
+                  timestamp: new Date(message.timestamp ?? Date.now()),
+                } as Message;
+              })
+            : [];
+          return {
+            ...conversation,
+            createdAt: new Date(conversation.createdAt ?? Date.now()),
+            messages,
+          } as Conversation;
+        });
         setConversations(cleaned);
         // Persist the cleaned messages back to storage
         localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
