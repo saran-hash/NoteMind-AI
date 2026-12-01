@@ -193,7 +193,7 @@ def run_gemini(prompt: str, model_type: str = "chat") -> str:
         max_tokens = 4096
 
     for model in candidate_models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         payload = {
             "contents": [
                 {
@@ -207,7 +207,8 @@ def run_gemini(prompt: str, model_type: str = "chat") -> str:
             }
         }
         try:
-            resp = requests.post(url, json=payload, timeout=15)
+            # Key goes in a header: requests exceptions embed the full URL, which would leak ?key=... into logs
+            resp = requests.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=15)
             if resp.status_code == 200:
                 data = resp.json()
                 candidates = data.get("candidates", [])
@@ -246,7 +247,7 @@ def run_llm(prompt: str, model_type: str = "chat") -> str:
         "recursive/flint-v1.0:free"
     ]
 
-    for k in keys:
+    for key_no, k in enumerate(keys, 1):
         headers = {
             "Authorization": f"Bearer {k}",
             "Content-Type": "application/json",
@@ -276,7 +277,7 @@ def run_llm(prompt: str, model_type: str = "chat") -> str:
                         if cleaned:
                             return cleaned
                 else:
-                    print(f"[WARN] OpenRouter key {k[:14]}... model {model} status {resp.status_code}: {resp.text[:120]}", flush=True)
+                    print(f"[WARN] OpenRouter key #{key_no} model {model} status {resp.status_code}: {resp.text[:120]}", flush=True)
             except Exception as e:
                 print(f"[WARN] OpenRouter request error with {model}: {e}", flush=True)
 
