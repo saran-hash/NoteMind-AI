@@ -203,6 +203,7 @@ def run_gemini(prompt: str, model_type: str = "chat") -> str:
             }
         }
         try:
+            # Keep the API key in a header; request exceptions include the URL and must not expose secrets.
             resp = requests.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=15)
             if resp.status_code == 200:
                 data = resp.json()
