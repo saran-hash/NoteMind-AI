@@ -3,6 +3,7 @@
 # Production-only RAG dependencies are installed separately for deployment.
 python-dotenv==1.0.1
 fastapi~=0.165.0
+starlette~=1.10.0
 httpx~=0.28.1
 requests>=2.31.0
 pytest>=8.0,<9
