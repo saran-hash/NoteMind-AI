@@ -17,9 +17,9 @@ from rag_utils import (
 )
 
 # --- Config & Init ---
-# Load both backend/.env and root .env
-load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
-load_dotenv()
+# Load single root .env
+ROOT_ENV_PATH = os.path.join(os.path.dirname(__file__), "..", ".env")
+load_dotenv(ROOT_ENV_PATH)
 
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "5000"))
@@ -30,14 +30,11 @@ COLLECTION_NAME = os.getenv("CHROMA_COLLECTION", "study_chunks_semantic_v1")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 
 def get_openrouter_keys():
-    backend_env = os.path.join(os.path.dirname(__file__), ".env")
-    root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
-    for env_path in [backend_env, root_env]:
-        if os.path.exists(env_path):
-            try:
-                load_dotenv(env_path, override=True)
-            except Exception:
-                pass
+    if os.path.exists(ROOT_ENV_PATH):
+        try:
+            load_dotenv(ROOT_ENV_PATH, override=True)
+        except Exception:
+            pass
 
     keys = []
     for var in [

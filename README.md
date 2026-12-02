@@ -93,17 +93,14 @@ cd NoteMind-AI
 ---
 
 ### 2. Configure Environment Variables
-Copy the example files and supply your Gemini API key (and optional OpenRouter fallback keys):
+Copy the example file at the project root and supply your Gemini API key (and optional OpenRouter fallback keys):
 
 ```bash
-# Root environment (Frontend)
+# Single root environment (Frontend + Backend)
 cp .env.example .env
-
-# Backend environment
-cp backend/.env.example backend/.env
 ```
 
-Edit `backend/.env`:
+Edit `.env`:
 ```env
 HOST=127.0.0.1
 PORT=5000
