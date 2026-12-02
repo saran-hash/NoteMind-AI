@@ -189,7 +189,7 @@ def run_gemini(prompt: str, model_type: str = "chat") -> str:
         max_tokens = 4096
 
     for model in candidate_models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         payload = {
             "contents": [
                 {
@@ -203,7 +203,7 @@ def run_gemini(prompt: str, model_type: str = "chat") -> str:
             }
         }
         try:
-            resp = requests.post(url, json=payload, timeout=15)
+            resp = requests.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=15)
             if resp.status_code == 200:
                 data = resp.json()
                 candidates = data.get("candidates", [])
