@@ -1,18 +1,1 @@
-# requirements.txt for gemini-scribe-tutor
-# Backend Flask + RAG dependencies (used by backend/app.py)
-flask==3.0.0
-flask-cors==4.0.0
-python-dotenv==1.0.0
-requests==2.31.0
-
-# RAG stack
-chromadb==0.4.24
-sentence-transformers==2.6.1
-pypdf==4.1.0
-youtube-transcript-api==0.6.2
-yt-dlp==2025.02.19
-tqdm==4.66.4
-
-# Optional FastAPI example (commented out)
-# fastapi==0.95.2
-# uvicorn[standard]==0.21.1
+-r backend/requirements.txt

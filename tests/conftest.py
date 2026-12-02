@@ -1,6 +1,6 @@
 """Shared lightweight fixtures for NoteMind AI tests.
 
-The Flask API tests replace external RAG services with deterministic fakes so
+The FastAPI tests replace external RAG services with deterministic fakes so
 CI does not download embedding models or require external API credentials.
 """
 import os
@@ -8,6 +8,7 @@ import sys
 import types
 
 import pytest
+from fastapi.testclient import TestClient
 
 
 BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend"))
@@ -94,5 +95,4 @@ def api(monkeypatch):
 
 @pytest.fixture
 def client(api):
-    api.app.config.update(TESTING=True)
-    return api.app.test_client()
+    return TestClient(api.app)

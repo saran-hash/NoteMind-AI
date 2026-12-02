@@ -30,22 +30,33 @@ def valid_quiz():
     }
 
 
+def test_fastapi_openapi_docs_are_available(client):
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert "/api/health" in paths
+    assert "/api/ingest" in paths
+    assert "/api/ask" in paths
+    assert "/api/study/cheatsheet" in paths
+    assert "/api/study/quiz" in paths
+
+
 def test_health_endpoint(client):
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.get_json()["status"] == "ok"
+    assert response.json()["status"] == "ok"
 
 
 def test_ingest_rejects_empty_items(client):
     response = client.post("/api/ingest", json={"items": []})
     assert response.status_code == 400
-    assert response.get_json()["ok"] is False
+    assert response.json()["ok"] is False
 
 
 def test_ingest_rejects_unknown_type(client):
     response = client.post("/api/ingest", json={"items": [{"type": "audio"}]})
     assert response.status_code == 400
-    assert "Unsupported type" in response.get_json()["error"]
+    assert "Unsupported type" in response.json()["error"]
 
 
 def test_ingest_accepts_plain_text(client, api, monkeypatch):
@@ -62,7 +73,7 @@ def test_ingest_accepts_plain_text(client, api, monkeypatch):
         "items": [{"type": "text", "name": "notes.txt", "text": "  hello notes  "}],
     })
     assert response.status_code == 200
-    payload = response.get_json()
+    payload = response.json()
     assert payload["ok"] is True
     assert payload["total_chunks"] == 1
     assert captured == {"contents": ["hello notes"], "conversation_id": "conv-1"}
@@ -91,7 +102,7 @@ def test_ask_clamps_top_k_and_returns_citation_metadata(client, api, monkeypatch
 
     monkeypatch.setattr(api, "query_chroma", fake_query)
     response = client.post("/api/ask", json={"question": "What is Python?", "topK": 999})
-    payload = response.get_json()
+    payload = response.json()
 
     assert response.status_code == 200
     assert captured["top_k"] == 10
@@ -113,8 +124,8 @@ def test_ask_reports_no_relevant_selected_material(client, api, monkeypatch):
         "conversationIds": ["selected-conversation"],
     })
     assert response.status_code == 200
-    assert response.get_json()["grounded"] is False
-    assert response.get_json()["citations"] == []
+    assert response.json()["grounded"] is False
+    assert response.json()["citations"] == []
     assert called["llm"] is False
 
 
@@ -125,7 +136,7 @@ def test_ask_returns_503_when_all_llm_providers_fail(client, api, monkeypatch):
     monkeypatch.setattr(api, "run_llm", fail)
     response = client.post("/api/ask", json={"question": "Explain Python"})
     assert response.status_code == 503
-    assert "temporarily unavailable" in response.get_json()["error"]
+    assert "temporarily unavailable" in response.json()["error"]
 
 
 def test_ask_returns_502_for_empty_model_answer(client, api, monkeypatch):
@@ -220,36 +231,36 @@ def test_cheatsheet_endpoint_returns_validated_result(client, api, monkeypatch):
     monkeypatch.setattr(api, "run_llm", lambda *args, **kwargs: json.dumps(valid_cheatsheet()))
     response = client.post("/api/study/cheatsheet", json={"topic": "Python"})
     assert response.status_code == 200
-    assert response.get_json()["cheatsheet"]["title"] == "Python"
-    assert response.get_json()["grounded"] is False
+    assert response.json()["cheatsheet"]["title"] == "Python"
+    assert response.json()["grounded"] is False
 
 
 def test_cheatsheet_endpoint_does_not_fake_success_on_invalid_json(client, api, monkeypatch):
     monkeypatch.setattr(api, "run_llm", lambda *args, **kwargs: "not valid JSON")
     response = client.post("/api/study/cheatsheet", json={"topic": "Python"})
     assert response.status_code == 502
-    assert response.get_json()["ok"] is False
+    assert response.json()["ok"] is False
 
 
 def test_quiz_endpoint_returns_validated_result(client, api, monkeypatch):
     monkeypatch.setattr(api, "run_llm", lambda *args, **kwargs: json.dumps(valid_quiz()))
     response = client.post("/api/study/quiz", json={"topic": "Python"})
     assert response.status_code == 200
-    assert len(response.get_json()["data"]["quiz"]) == 1
+    assert len(response.json()["data"]["quiz"]) == 1
 
 
 def test_quiz_endpoint_rejects_invalid_model_output(client, api, monkeypatch):
     monkeypatch.setattr(api, "run_llm", lambda *args, **kwargs: json.dumps({"quiz": []}))
     response = client.post("/api/study/quiz", json={"topic": "Python"})
     assert response.status_code == 502
-    assert response.get_json()["ok"] is False
+    assert response.json()["ok"] is False
 
 
 
 def test_ask_without_retrieved_chunks_discloses_general_knowledge(client, api, monkeypatch):
     monkeypatch.setattr(api, "query_chroma", lambda *args, **kwargs: [])
     response = client.post("/api/ask", json={"question": "What is recursion?"})
-    payload = response.get_json()
+    payload = response.json()
     assert response.status_code == 200
     assert payload["grounded"] is False
     assert payload["citations"] == []
@@ -283,7 +294,7 @@ def test_delete_material_endpoint(client, api):
     api.collection.items.append(("id", "text", {"conversation_id": "conv-delete"}))
     response = client.delete("/api/materials/conv-delete")
     assert response.status_code == 200
-    assert response.get_json()["ok"] is True
+    assert response.json()["ok"] is True
     assert api.collection.count() == 0
 
 
@@ -297,8 +308,8 @@ def test_delete_all_materials_endpoint(client, api):
     response = client.delete("/api/materials")
 
     assert response.status_code == 200
-    assert response.get_json()["ok"] is True
-    assert response.get_json()["count"] == 0
+    assert response.json()["ok"] is True
+    assert response.json()["count"] == 0
     assert api.collection.count() == 0
 
 
