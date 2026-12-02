@@ -22,7 +22,7 @@ from rag_utils import (
 ROOT_ENV_PATH = os.path.join(os.path.dirname(__file__), "..", ".env")
 load_dotenv(ROOT_ENV_PATH)
 
-HOST = os.getenv("HOST", "0.0.0.0")
+HOST = os.getenv("HOST", "127.0.0.1")
 PORT = int(os.getenv("PORT", "5000"))
 DEFAULT_CORS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080"
 CORS_ORIGINS = os.getenv("CORS_ORIGINS", DEFAULT_CORS).split(",")
