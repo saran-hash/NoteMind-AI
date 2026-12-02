@@ -1,13 +1,40 @@
 import { useState, useEffect, useRef } from 'react';
 
+interface SpeechResultLike {
+  0: { transcript: string };
+  isFinal: boolean;
+}
+interface SpeechEventLike {
+  resultIndex: number;
+  results: ArrayLike<SpeechResultLike>;
+}
+interface SpeechErrorLike {
+  error: string;
+}
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechEventLike) => void) | null;
+  onerror: ((event: SpeechErrorLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+type SpeechWindow = Window & {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+};
+
 export const useVoiceInput = () => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [isSupported, setIsSupported] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const speechWindow = window as SpeechWindow;
+    const SpeechRecognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
     
     if (SpeechRecognition) {
       setIsSupported(true);
@@ -15,7 +42,7 @@ export const useVoiceInput = () => {
       recognitionRef.current.continuous = true;
       recognitionRef.current.interimResults = true;
 
-      recognitionRef.current.onresult = (event: any) => {
+      recognitionRef.current.onresult = (event: SpeechEventLike) => {
         let finalTranscript = '';
         let interimTranscript = '';
 
@@ -31,7 +58,7 @@ export const useVoiceInput = () => {
         setTranscript((prev) => prev + finalTranscript);
       };
 
-      recognitionRef.current.onerror = (event: any) => {
+      recognitionRef.current.onerror = (event: SpeechErrorLike) => {
         console.error('Speech recognition error:', event.error);
         setIsListening(false);
       };

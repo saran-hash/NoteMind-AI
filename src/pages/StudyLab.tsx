@@ -71,8 +71,8 @@ export default function StudyLab() {
       setCheatSheet(cs);
       setStudyData(qData);
       toast.success(`Generated Study Lab pack for "${activeTopic}"!`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to generate study materials');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to generate study materials');
     } finally {
       setIsLoading(false);
     }

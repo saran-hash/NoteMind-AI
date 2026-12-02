@@ -28,6 +28,8 @@ export type TutorPersona = 'standard' | 'eli5' | 'professor' | 'cram';
 export interface AskResponse {
   answer: string;
   citations: Citation[];
+  grounded?: boolean;
+  notice?: string | null;
 }
 
 export interface KeyConcept {
@@ -109,15 +111,16 @@ export const askQuestion = async (
     }),
   });
 
+  const json = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(errorText || 'Failed to get answer from tutor');
+    throw new Error(json.error || 'Failed to get answer from tutor');
   }
 
-  const json = await response.json();
   return {
     answer: (json.answer || '').replace(/\*\*/g, ''),
-    citations: json.citations || [],
+    citations: Array.isArray(json.citations) ? json.citations : [],
+    grounded: Boolean(json.grounded),
+    notice: json.notice || null,
   };
 };
 

@@ -77,8 +77,8 @@ export default function Materials() {
       toast.success('Materials ingested and indexed into Vector ChromaDB!');
       setFiles([]);
       setYoutubeUrl('');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to process materials');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Failed to process materials');
     } finally {
       setIsProcessing(false);
     }

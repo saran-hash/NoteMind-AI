@@ -66,6 +66,7 @@ def get_or_create_collection(client, name: str):
 def _normalize_text(txt: str) -> str:
     txt = txt.replace("\x00", " ")
     txt = re.sub(r"[ \t]+", " ", txt)
+    txt = re.sub(r" +\n", "\n", txt)
     txt = re.sub(r"\n{3,}", "\n\n", txt)
     return txt.strip()
 
