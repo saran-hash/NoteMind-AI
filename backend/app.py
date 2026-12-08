@@ -27,8 +27,8 @@ PORT = int(os.getenv("PORT", "5000"))
 DEFAULT_CORS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080"
 CORS_ORIGINS = os.getenv("CORS_ORIGINS", DEFAULT_CORS).split(",")
 CHROMA_PATH = os.getenv("CHROMA_PATH", "./chroma_db")
-COLLECTION_NAME = os.getenv("CHROMA_COLLECTION", "study_chunks_semantic_v1")
-EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+COLLECTION_NAME = os.getenv("CHROMA_COLLECTION", "study_chunks_bge_small_v1")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 
 def get_openrouter_keys():
     if os.path.exists(ROOT_ENV_PATH):
