@@ -3,7 +3,7 @@ starlette~=1.10.0
 uvicorn[standard]~=0.35.0
 python-dotenv==1.0.1
 chromadb>=0.4.2
-sentence-transformers>=3.0.1
+fastembed>=0.7.0,<1.0.0
 pypdf==3.17.4
 youtube-transcript-api==0.6.2
 tqdm==4.66.5
