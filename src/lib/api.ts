@@ -1,4 +1,4 @@
-// API client for Flask backend + NoteMind AI RAG Engine
+// API client for FastAPI backend + NoteMind AI RAG Engine
 export const getBackendUrl = () => {
   return localStorage.getItem('backend_url') || '';
 };

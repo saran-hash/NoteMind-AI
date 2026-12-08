@@ -56,7 +56,7 @@ Generate comprehensive cheat sheets for any uploaded material or topic:
 
 ```mermaid
 graph TD
-    A[User Study Materials\nPDFs, YouTube, Text] -->|Ingest API| B(Backend Flask RAG Engine)
+    A[User Study Materials\nPDFs, YouTube, Text] -->|Ingest API| B(Backend FastAPI RAG Engine)
     B -->|Semantic Chunking| C(all-MiniLM-L6-v2 Embedder)
     C -->|Vector Indexing| D[(ChromaDB Vector Store)]
     
@@ -127,9 +127,9 @@ source .venv/bin/activate
 pip install -r backend/requirements.txt
 
 # Run the backend server
-python backend/app.py
+python -m uvicorn app:app --app-dir backend --host 127.0.0.1 --port 5000
 ```
-> The backend server will start on `http://127.0.0.1:5000`.
+The backend server starts at `http://127.0.0.1:5000`. Interactive Swagger docs are available at `http://127.0.0.1:5000/docs`.
 
 ---
 
@@ -146,7 +146,7 @@ npm run dev
 
 ---
 
-## 🔌 API Reference
+FastAPI also provides an OpenAPI schema at `/openapi.json`.\n\n## 🔌 API Reference
 
 | Endpoint | Method | Description |
 |---|---|---|
@@ -161,7 +161,7 @@ npm run dev
 ## 🛠️ Technology Stack
 
 - **Frontend**: React 18, Vite, TypeScript, Tailwind CSS, Lucide React, Canvas Confetti.
-- **Backend**: Python 3.11, Flask, Flask-CORS.
+- **Backend**: Python 3.11, FastAPI, Uvicorn, Pydantic.
 - **Vector Database**: ChromaDB (dense semantic indexing).
 - **Embeddings**: `sentence-transformers/all-MiniLM-L6-v2` (semantic embeddings with fallback compatibility).
 - **Document Extractors**: `pypdf`, `youtube-transcript-api`, `yt-dlp`.
