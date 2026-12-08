@@ -17,7 +17,7 @@ from youtube_transcript_api import YouTubeTranscriptApi, NoTranscriptFound, Tran
 import chromadb
 from chromadb.config import Settings
 
-# SentenceTransformer is imported lazily by load_embedder to keep module imports lightweight.
+# FastEmbed is imported lazily by load_embedder to keep module imports lightweight.
 
 
 @dataclass
@@ -29,23 +29,24 @@ class Chunk:
     source_id: str
 
 
-def load_embedder(model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
-    """Load the semantic embedding model used for both ingestion and retrieval.
+def load_embedder(model_name: str = "BAAI/bge-small-en-v1.5"):
+    """Load the FastEmbed ONNX model used for both document and query embeddings.
 
-    Never silently fall back to hash vectors: they are not semantic embeddings
-    and are incompatible with SentenceTransformer vectors.
+    FastEmbed avoids the PyTorch/Sentence Transformers runtime. BGE uses
+    different prefixes for passages and search queries; those are applied in
+    add_chunks_to_chroma() and query_chroma() respectively.
     """
     try:
-        from sentence_transformers import SentenceTransformer
+        from fastembed import TextEmbedding
     except ImportError as exc:
         raise RuntimeError(
-            "sentence-transformers is required for semantic search. "
+            "fastembed is required for semantic search. "
             "Install backend/requirements.txt before starting NoteMind AI."
         ) from exc
 
     try:
-        print(f"[INFO] Loading semantic embedder: {model_name}", flush=True)
-        return SentenceTransformer(model_name)
+        print(f"[INFO] Loading FastEmbed model: {model_name}", flush=True)
+        return TextEmbedding(model_name=model_name, threads=1)
     except Exception as exc:
         raise RuntimeError(
             f"Could not load embedding model '{model_name}'. Check the model name, "
@@ -288,8 +289,21 @@ def add_chunks_to_chroma(collection, embedder, chunks: List[Chunk], conversation
         if conversation_id:
             m["conversation_id"] = conversation_id
         metas.append(m)
-    embs = embedder.encode(docs, convert_to_numpy=True, normalize_embeddings=True).tolist()
-    collection.add(documents=docs, embeddings=embs, metadatas=metas, ids=ids)
+    # Embed and write in small batches to keep peak RAM usage low.
+    batch_size = 16
+    for start in range(0, len(docs), batch_size):
+        end = start + batch_size
+        doc_batch = [f"passage: {doc}" for doc in docs[start:end]]
+        embs = [
+            vector.tolist()
+            for vector in embedder.embed(doc_batch, batch_size=batch_size, progress_bar=False)
+        ]
+        collection.add(
+            documents=docs[start:end],
+            embeddings=embs,
+            metadatas=metas[start:end],
+            ids=ids[start:end],
+        )
     return len(docs)
 
 
@@ -302,7 +316,11 @@ def query_chroma(collection, embedder, question: str, top_k: int = 6, conversati
     except Exception:
         pass
 
-    q_emb = embedder.encode([question], convert_to_numpy=True, normalize_embeddings=True).tolist()
+    # BGE query prefix is important for retrieval quality.
+    q_emb = [
+        vector.tolist()
+        for vector in embedder.embed([f"query: {question}"], batch_size=1, progress_bar=False)
+    ]
 
 
     def _res_to_hits(res):
