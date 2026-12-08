@@ -1,6 +1,11 @@
 // API client for FastAPI backend + NoteMind AI RAG Engine
 export const getBackendUrl = () => {
-  return localStorage.getItem('backend_url') || '';
+  const configuredUrl =
+    import.meta.env.VITE_BACKEND_URL ||
+    localStorage.getItem('backend_url') ||
+    'https://notemind-ai-vd73.onrender.com';
+
+  return configuredUrl.replace(/\/+$/, '');
 };
 
 export interface IngestItem {
