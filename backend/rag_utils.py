@@ -293,7 +293,7 @@ def add_chunks_to_chroma(collection, embedder, chunks: List[Chunk], conversation
     batch_size = 16
     for start in range(0, len(docs), batch_size):
         end = start + batch_size
-        doc_batch = [f"passage: {doc}" for doc in docs[start:end]]
+        doc_batch = docs[start:end]
         embs = [
             vector.tolist()
             for vector in embedder.embed(doc_batch, batch_size=batch_size, progress_bar=False)
@@ -319,7 +319,7 @@ def query_chroma(collection, embedder, question: str, top_k: int = 6, conversati
     # BGE query prefix is important for retrieval quality.
     q_emb = [
         vector.tolist()
-        for vector in embedder.embed([f"query: {question}"], batch_size=1, progress_bar=False)
+        for vector in embedder.embed([f"Represent this sentence for searching relevant passages: {question}"], batch_size=1, progress_bar=False)
     ]
 
 
