@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,11 +22,25 @@ import { useConversationHistory } from '@/hooks/useConversationHistory';
 export default function StudyLab() {
   const { conversations, currentConversationId, setCurrentConversation } = useConversationHistory();
   const [topic, setTopic] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-
-  // Data states
-  const [cheatSheet, setCheatSheet] = useState<CheatSheetData | null>(null);
-  const [studyData, setStudyData] = useState<StudyQuizData | null>(null);
+  const activeTopic = topic || 'Core Study Concepts';
+  const studyPackQuery = useQuery({
+    queryKey: ['study-pack', activeTopic, currentConversationId ?? 'all-materials'],
+    queryFn: async () => {
+      const conversationIds = currentConversationId ? [currentConversationId] : undefined;
+      const [cheatSheet, studyData] = await Promise.all([
+        generateCheatSheet(activeTopic, conversationIds),
+        generateQuizAndFlashcards(activeTopic, conversationIds),
+      ]);
+      return { cheatSheet, studyData };
+    },
+    enabled: false,
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const cheatSheet = studyPackQuery.data?.cheatSheet ?? null;
+  const studyData = studyPackQuery.data?.studyData ?? null;
+  const isLoading = studyPackQuery.isFetching;
 
   // Flashcards state
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
@@ -50,31 +65,20 @@ export default function StudyLab() {
     }
   }, [conversations, currentConversationId]);
 
-  // Load initial content once topic is set
-  useEffect(() => {
-    handleGenerate('Core Study Concepts');
-  }, []);
-
-  const handleGenerate = async (targetTopic?: string) => {
-    const activeTopic = targetTopic || topic || 'Core Study Concepts';
-    setIsLoading(true);
+  // Generate only when requested. React Query keeps each topic/material pack
+  // cached when this route unmounts during top-level navigation.
+  const handleGenerate = async () => {
     setIsFlipped(false);
     setCurrentCardIndex(0);
     setSelectedAnswers({});
     setShowExplanations({});
+    setMasteredCards(new Set());
 
     try {
-      const [cs, qData] = await Promise.all([
-        generateCheatSheet(activeTopic, currentConversationId ? [currentConversationId] : undefined),
-        generateQuizAndFlashcards(activeTopic, currentConversationId ? [currentConversationId] : undefined),
-      ]);
-      setCheatSheet(cs);
-      setStudyData(qData);
+      await studyPackQuery.refetch({ throwOnError: true });
       toast.success(`Generated Study Lab pack for "${activeTopic}"!`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to generate study materials');
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -152,7 +156,8 @@ ${cheatSheet.formulasOrMnemonics.map((f) => `- **${f.label}**: ${f.details}`).jo
                   if (selected) {
                     const newTopic = selected.title.replace('Materials: ', '');
                     setTopic(newTopic);
-                    handleGenerate(newTopic);
+                  } else {
+                    setTopic('Core Study Concepts');
                   }
                 }}
                 className="bg-transparent text-slate-800 font-medium text-xs focus:outline-none max-w-[160px] truncate"
@@ -331,8 +336,9 @@ ${cheatSheet.formulasOrMnemonics.map((f) => `- **${f.label}**: ${f.details}`).jo
             </div>
           ) : (
             <Card className="p-12 text-center border-dashed bg-white">
-              <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground mb-4" />
-              <p className="text-sm text-muted-foreground">Loading flashcards...</p>
+              <p className="text-sm text-muted-foreground">
+                {isLoading ? 'Generating flashcards...' : 'No flashcards yet. Click “Generate Study Pack” to create them.'}
+              </p>
             </Card>
           )}
         </TabsContent>
@@ -452,8 +458,9 @@ ${cheatSheet.formulasOrMnemonics.map((f) => `- **${f.label}**: ${f.details}`).jo
             </div>
           ) : (
             <Card className="p-12 text-center border-dashed bg-white">
-              <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground mb-4" />
-              <p className="text-sm text-muted-foreground">Loading quiz questions...</p>
+              <p className="text-sm text-muted-foreground">
+                {isLoading ? 'Generating quiz questions...' : 'No quiz questions yet. Click “Generate Study Pack” to create them.'}
+              </p>
             </Card>
           )}
         </TabsContent>
@@ -582,8 +589,9 @@ ${cheatSheet.formulasOrMnemonics.map((f) => `- **${f.label}**: ${f.details}`).jo
             </div>
           ) : (
             <Card className="p-12 text-center border-dashed bg-white">
-              <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground mb-4" />
-              <p className="text-sm text-muted-foreground">Synthesizing executive cheat sheet...</p>
+              <p className="text-sm text-muted-foreground">
+                {isLoading ? 'Generating your cheat sheet...' : 'No cheat sheet yet. Click “Generate Study Pack” to create one.'}
+              </p>
             </Card>
           )}
         </TabsContent>
