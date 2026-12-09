@@ -145,8 +145,9 @@ def test_query_chroma_applies_conversation_filter(rag_module):
 
 def test_query_chroma_does_not_retry_without_filter(rag_module):
     class Embedder:
-        def encode(self, *args, **kwargs):
-            return FakeArray([[0.1, 0.2]])
+        def embed(self, texts, **kwargs):
+            assert texts == ["Represent this sentence for searching relevant passages: question"]
+            return iter([FakeArray([0.1, 0.2])])
     class Collection:
         def count(self):
             return 2
@@ -159,8 +160,9 @@ def test_query_chroma_does_not_retry_without_filter(rag_module):
 
 def test_query_chroma_merges_conversation_ids_and_deduplicates(rag_module):
     class Embedder:
-        def encode(self, *args, **kwargs):
-            return FakeArray([[0.1, 0.2]])
+        def embed(self, texts, **kwargs):
+            assert texts == ["Represent this sentence for searching relevant passages: question"]
+            return iter([FakeArray([0.1, 0.2])])
     class Collection:
         def count(self):
             return 3
