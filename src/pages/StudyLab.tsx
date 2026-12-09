@@ -14,8 +14,6 @@ import { toast } from 'sonner';
 import {
   generateCheatSheet,
   generateQuizAndFlashcards,
-  type CheatSheetData,
-  type StudyQuizData,
 } from '@/lib/api';
 import { useConversationHistory } from '@/hooks/useConversationHistory';
 
@@ -64,6 +62,15 @@ export default function StudyLab() {
       setTopic('Core Study Concepts');
     }
   }, [conversations, currentConversationId]);
+
+  // Reset only the local study progress when switching to another cached pack.
+  useEffect(() => {
+    setCurrentCardIndex(0);
+    setIsFlipped(false);
+    setMasteredCards(new Set());
+    setSelectedAnswers({});
+    setShowExplanations({});
+  }, [activeTopic, currentConversationId]);
 
   // Generate only when requested. React Query keeps each topic/material pack
   // cached when this route unmounts during top-level navigation.
