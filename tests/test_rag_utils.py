@@ -104,9 +104,9 @@ def test_build_chunks_assigns_sequential_indexes(rag_module):
 def test_add_chunks_to_chroma_embeds_and_stores_metadata(rag_module):
     chunk = rag_module.Chunk("content", "title", 0, "text", "source")
     class Embedder:
-        def encode(self, texts, **kwargs):
+        def embed(self, texts, **kwargs):
             assert texts == ["content"]
-            return FakeArray([[0.1, 0.2, 0.3]])
+            return iter([FakeArray([0.1, 0.2, 0.3])])
     class Collection:
         def add(self, **kwargs):
             self.kwargs = kwargs
@@ -119,15 +119,15 @@ def test_add_chunks_to_chroma_embeds_and_stores_metadata(rag_module):
 
 def test_add_empty_chunks_does_not_call_embedder(rag_module):
     class Embedder:
-        def encode(self, *args, **kwargs):
+        def embed(self, *args, **kwargs):
             raise AssertionError("should not embed an empty list")
     assert rag_module.add_chunks_to_chroma(object(), Embedder(), []) == 0
 
 
 def test_query_chroma_applies_conversation_filter(rag_module):
     class Embedder:
-        def encode(self, *args, **kwargs):
-            return FakeArray([[0.1, 0.2]])
+        def embed(self, *args, **kwargs):
+            return iter([FakeArray([0.1, 0.2])])
     class Collection:
         def count(self):
             return 1
@@ -181,27 +181,31 @@ def test_strip_think_tags_and_markdown(rag_module):
 
 
 
-def test_load_embedder_uses_sentence_transformer(rag_module, monkeypatch):
-    class FakeSentenceTransformer:
-        def __init__(self, model_name):
+def test_load_embedder_uses_fastembed(rag_module, monkeypatch):
+    class FakeTextEmbedding:
+        def __init__(self, model_name, threads):
             self.model_name = model_name
+            self.threads = threads
 
-    package = types.ModuleType("sentence_transformers")
-    package.SentenceTransformer = FakeSentenceTransformer
-    monkeypatch.setitem(sys.modules, "sentence_transformers", package)
+    package = types.ModuleType("fastembed")
+    package.TextEmbedding = FakeTextEmbedding
+    monkeypatch.setitem(sys.modules, "fastembed", package)
 
     embedder = rag_module.load_embedder("test/model")
-    assert isinstance(embedder, FakeSentenceTransformer)
+    assert isinstance(embedder, FakeTextEmbedding)
     assert embedder.model_name == "test/model"
+    assert embedder.threads == 1
 
 
-def test_load_embedder_raises_instead_of_silent_fake_fallback(rag_module, monkeypatch):
-    def fail_import(name, *args, **kwargs):
-        if name == "sentence_transformers":
+def test_load_embedder_raises_when_fastembed_is_missing(rag_module, monkeypatch):
+    monkeypatch.delitem(sys.modules, "fastembed", raising=False)
+    original_import = __import__
+
+    def fail_fastembed_import(name, *args, **kwargs):
+        if name == "fastembed":
             raise ImportError("not installed")
         return original_import(name, *args, **kwargs)
 
-    original_import = __import__
-    monkeypatch.setattr("builtins.__import__", fail_import)
-    with pytest.raises(RuntimeError, match="sentence-transformers is required"):
+    monkeypatch.setattr("builtins.__import__", fail_fastembed_import)
+    with pytest.raises(RuntimeError, match="fastembed is required"):
         rag_module.load_embedder("missing/model")
