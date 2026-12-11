@@ -171,3 +171,18 @@ FastAPI also provides an OpenAPI schema at `/openapi.json`.\n\n## 🔌 API Refer
 
 ## 📄 License
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+
+---
+
+## Standalone PDF RAG API (FastAPI + BGE-small)
+
+A separate backend-only PDF question-answering API is available in [`backend/document_rag`](backend/document_rag/README.md). It uses **FastAPI**, **PyMuPDF**, **BAAI/bge-small-en-v1.5**, **ChromaDB**, and **Gemini**. It does not replace the existing NoteMind API or require a frontend.
+
+### Quick start
+
+1. Install the backend dependencies: `pip install -r backend/requirements.txt`.
+2. Add `GEMINI_API_KEY` to the repository-root `.env` file (see `.env.example`).
+3. Start it from the repository root: `python -m uvicorn backend.document_rag.main:app --host 127.0.0.1 --port 8001 --reload`.
+4. Open `http://127.0.0.1:8001/docs` to upload PDFs and test chat endpoints.
+
+See the [standalone PDF RAG guide](backend/document_rag/README.md) for endpoint examples, metadata filtering, and limitations. The BGE model is downloaded on first use; persistent ChromaDB data is kept out of Git.

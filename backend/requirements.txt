@@ -9,3 +9,5 @@ youtube-transcript-api==0.6.2
 tqdm==4.66.5
 requests>=2.31.0
 yt-dlp==2025.02.19
+pymupdf>=1.24.0
+python-multipart>=0.0.9

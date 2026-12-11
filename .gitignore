@@ -56,3 +56,6 @@ uploads/
 .pytest_cache/
 tests/.test_chroma/
 coverage.xml
+
+# Standalone PDF RAG persistence
+backend/document_rag/data/
